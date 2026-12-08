@@ -1,0 +1,71 @@
+# Průběžné stahování insolvenčního rejstříku (ISIR) po dávkách.
+# ISIR nemá hromadný soubor a dovoluje nejvýš 3 000 volání denně, takže historie od roku 2008
+# se stahuje zhruba měsíc: každých 6 hodin jeden běh na 5,5 hodiny (≈ 660 volání, 2 640 denně).
+# Po dohnání historie běh trvá minuty a jen doplní nové akce.
+#
+# Stažená data (souhrn řízení s IČ dlužníků) nejsou v repozitáři ani v artefaktech – drží se jen
+# v cache Actions, která není veřejně ke stažení. Do repozitáře jdou jen souhrnné počty.
+name: Stahování ISIR
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write        # mazání starších verzí cache, aby nevytlačily data ARES/RES
+
+concurrency:
+  group: isir
+  cancel-in-progress: false
+
+jobs:
+  stahovani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Obnovení rozpracovaných dat
+        uses: actions/cache/restore@v4
+        with:
+          path: data/isir
+          key: isir-${{ github.run_id }}
+          restore-keys: isir-
+
+      - name: Stahování (nejvýš 5,5 h)
+        run: python isir.py --interval 30 --max-minut 325
+
+      - name: Uložení dat
+        if: always() && hashFiles('data/isir/posledni_id.txt') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/isir
+          key: isir-${{ github.run_id }}
+
+      - name: Smazání starších verzí cache
+        if: always() && hashFiles('data/isir/posledni_id.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key isir- --limit 100 --json key --jq '.[].key' |
+            grep -vx "isir-${GITHUB_RUN_ID}" |
+            xargs -r -n1 gh cache delete --repo "$GITHUB_REPOSITORY" || true
+
+      - name: Průběh
+        if: always() && hashFiles('data/isir/stav.json') != ''
+        run: |
+          {
+            echo "### ISIR"
+            echo '```json'
+            cat data/isir/stav.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

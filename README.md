@@ -182,11 +182,14 @@ jejichž adresa v RÚIAN už neexistuje a nejsou ani v RES. Jsou v řádcích �
 ## Co zbývá
 
 - **Insolvence z ISIR (rozpracováno).** [`isir.py`](isir.py) stahuje akce insolvenčního rejstříku
-  z veřejné webové služby ISIR_PUBLIC_WS v mezích provozních podmínek (nejvýš 3 000 volání denně),
-  celá historie od 2008 zabere zhruba tři až čtyři týdny. Pak vznikne tabulka insolvencí po obcích
+  z veřejné webové služby ISIR_PUBLIC_WS v mezích provozních podmínek (nejvýš 3 000 volání denně).
+  Stahuje workflow [`isir.yml`](.github/workflows/isir.yml): každých 6 hodin jeden běh na 5,5 hodiny,
+  celá historie od 2008 tak zabere zhruba měsíc, potom běh jen doplní nové akce. Rozpracovaná data
+  (jeden řádek na řízení: datum první akce, typ osoby, IČ, právní forma, obec a PSČ dlužníka, historie
+  stavů řízení) jsou jen v cache Actions, ne v repozitáři ani v artefaktech; žádná jména ani rodná
+  čísla. Průběh je v souhrnu každého běhu. Po dohnání historie vznikne tabulka insolvencí po obcích
   a MČ (zahájená řízení, úpadky, konkurs / reorganizace / oddlužení), dlužníci – fyzické osoby jen
-  v souhrnných počtech. Lokálně se ukládá jen typ osoby, IČO, obec a PSČ dlužníka, žádná jména
-  ani rodná čísla.
+  v souhrnných počtech.
 
 - **Uchovávat roky RES, které z okna ČSÚ vypadnou** (teď se řada RES při posunu okna zkrátí), případně
   sbírat měsíční snímky RES a tím zpřesnit i historické sídlo.
